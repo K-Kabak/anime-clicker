@@ -190,3 +190,125 @@ $('list').onclick = e => {
     render();
   }
 };
+
+function chime(hz) {
+  if (!s.sound || !window.AudioContext) return;
+  try {
+    audio = audio || new AudioContext();
+    if (audio.state === 'suspended') audio.resume().catch(() => {});
+    const tone = audio.createOscillator(), gain = audio.createGain(), now = audio.currentTime;
+    tone.frequency.value = hz;
+    gain.gain.setValueAtTime(0.035, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.145);
+    tone.connect(gain).connect(audio.destination);
+    tone.start(now);
+    tone.stop(now + 0.15);
+  } catch { /* Audio availability never gates gameplay. */ }
+}
+
+function preferences() {
+  $('sound').innerHTML = icon(s.sound ? 'sound' : 'mute');
+  $('sound').setAttribute('aria-pressed', s.sound);
+  document.body.classList.toggle('still', !s.motion);
+}
+
+$('sound').onclick = () => {
+  s.sound = !s.sound;
+  preferences();
+  persist();
+  chime(660);
+};
+
+function stat(name, value) {
+  return `<div class="stat"><span>${name}</span><b>${value}</b></div>`;
+}
+
+$('profile').onclick = () => show('Yuna · poziom ' + level(s).number,
+  stat('Energia łącznie', fmt(s.lifetime)) + stat('Następny poziom', fmt(level(s).next)) +
+  stat('Energia w tym życiu', fmt(s.earned)) + stat('Dotknięcia w tym życiu', fmt(s.taps)) +
+  stat('Odrodzenia', s.rebirths) + stat('Gwiazdy', '★ ' + fmt(s.stars)) +
+  stat('Limit offline', offlineHours(s) + ' godz.'));
+
+$('charge').onclick = () => show('Rozbłysk', `Dotknij kuli <b>${CHARGE} razy</b>, aby potroić moc dotyku i zyski całej drużyny na <b>${burstDuration(s)} s</b>. Po zakończeniu premii znów możesz ładować kulę.`);
+
+$('settings').onclick = () => {
+  show('Ustawienia', `<button id="motion" class="stat">Animacje<b>${s.motion ? 'Włączone' : 'Wyłączone'}</b></button>
+    <p>Dotykaj kuli Yuny i wydawaj energię na towarzyszy. Każdy dotyk daje dodatkowo 5% sekundowej produkcji drużyny.</p>
+    <p>Dotknij imienia towarzysza, aby sprawdzić jego premie. Czerwona kropka przy misjach oznacza gotową nagrodę.</p>
+    <p>Gra zapisuje się na tym urządzeniu. Drużyna pracuje offline do <b>${offlineHours(s)} godz.</b> od wyjścia.</p>`, 'Gotowe');
+  $('motion').onclick = () => {
+    s.motion = !s.motion;
+    $('motion').querySelector('b').textContent = s.motion ? 'Włączone' : 'Wyłączone';
+    preferences();
+    persist();
+  };
+};
+
+function touch(e) {
+  if (sleeping || !$('shade').hidden) return;
+  advance(s, Date.now());
+  const before = s.bursts;
+  const amount = tap(s);
+  chime(s.bursts > before ? 1046 : 490 + (s.charge % 5) * 32);
+  if (s.motion) {
+    const spark = document.createElement('span');
+    const rect = $('orb').getBoundingClientRect();
+    const x = e.clientX ? e.clientX - rect.left : rect.width / 2;
+    const y = e.clientY ? e.clientY - rect.top : rect.height * 0.72;
+    spark.className = 'spark';
+    spark.textContent = '+' + fmt(amount);
+    spark.style.left = Math.max(50, Math.min(rect.width - 50, x)) + 'px';
+    spark.style.top = Math.max(110, y - 10) + 'px';
+    spark.style.setProperty('--drift', (-100 + 100 * Math.random()) + '%');
+    $('sparks').appendChild(spark);
+    setTimeout(() => spark.remove(), 800);
+  }
+  render();
+}
+
+$('orb').onpointerdown = e => { if (e.button === 0) touch(e); };
+$('orb').onclick = e => { if (e.detail === 0) touch(e); };
+
+window.backGame = () => {
+  if (!$('shade').hidden) { hide(); return true; }
+  if (tab !== 0) { select(0); return true; }
+  return false;
+};
+document.addEventListener('keydown', e => { if (e.key === 'Escape') window.backGame(); });
+
+window.sleepGame = () => {
+  if (sleeping) return;
+  advance(s, Date.now());
+  sleeping = true;
+  persist();
+};
+
+window.wakeGame = () => {
+  if (document.hidden) return;
+  sleeping = false;
+  const now = Date.now(), elapsed = now - s.at;
+  const gain = advance(s, now);
+  if (elapsed >= 60000 && gain >= 1) {
+    const minutes = Math.min(Math.floor(elapsed / 60000), offlineHours(s) * 60);
+    show('Witaj ponownie!', `Twoja drużyna pracowała przez ${Math.floor(minutes / 60)} godz. ${minutes % 60} min. Na konto trafiło <b>+${fmt(gain)} energii</b>.`, 'Graj dalej');
+  }
+  persist();
+  render();
+};
+
+try { s = readSave(localStorage, Date.now()); }
+catch { s = fresh(); }
+preferences();
+select(0);
+sleeping = true;
+window.wakeGame();
+document.addEventListener('visibilitychange', () => document.hidden ? window.sleepGame() : window.wakeGame());
+window.addEventListener('pagehide', window.sleepGame);
+window.addEventListener('pageshow', () => { if (sleeping) window.wakeGame(); });
+setInterval(() => {
+  if (!sleeping && !document.hidden) {
+    advance(s, Date.now());
+    render();
+  }
+}, 200);
+setInterval(() => { if (!sleeping) persist(); }, 3000);
