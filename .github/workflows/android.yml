@@ -29,3 +29,33 @@ jobs:
           name: Anime-Clicker-Android
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+      - run: gradle --no-daemon :app:assembleDebugAndroidTest
+      - name: Enable KVM for this hosted runner
+        run: sudo chown "$(id -un)" /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          script: bash tests/emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots/*.png
+      - name: Log a small preview for layout review
+        if: always() && hashFiles('screenshots/780x1688.png') != ''
+        run: |
+          python -m pip install --quiet Pillow
+          python - <<'PY'
+          import base64, io
+          from PIL import Image
+          image = Image.open("screenshots/780x1688.png").convert("RGB")
+          image.thumbnail((360, 800))
+          data = io.BytesIO()
+          image.save(data, format="JPEG", quality=78)
+          compact = base64.b64encode(data.getvalue()).decode()
+          for n in range(0, len(compact), 3000):
+              print("PREVIEW_IMG " + compact[n:n+3000])
+          PY
