@@ -107,3 +107,45 @@ function advance(s, now) {
   s.at = Math.max(now, s.at);
   return amount;
 }
+
+const missions = [
+  ['Pierwsze iskry', 'Dotknięcia kuli', s => s.taps, 10, 10],
+  ['Małe stado', 'Poziomy Kiko', s => s.team[0], 5, 50],
+  ['Pełna moc', 'Rozbłyski', s => s.bursts, 1, 80],
+  ['Trzy dusze', 'Różni towarzysze', s => s.team.filter(Boolean).length, 3, 300],
+  ['Wspólny rytm', 'Energia na sekundę', perSecond, 100, 1200],
+  ['Opiekun lasu', 'Poziomy Mori', s => s.team[3], 3, 6000],
+  ['Pod księżycem', 'Energia w tym życiu', s => s.earned, 100000, 18000],
+  ['Krąg oni', 'Poziomy Akio', s => s.team[5], 5, 300000],
+  ['Dziewięć duchów', 'Różni towarzysze', s => s.team.filter(Boolean).length, 9, 15000000]
+];
+
+function ready(s, i) {
+  return !s.claimed.includes(i) && missions[i][2](s) >= missions[i][3];
+}
+
+function claim(s, i) {
+  if (!ready(s, i)) return false;
+  s.claimed.push(i);
+  earn(s, missions[i][4]);
+  return true;
+}
+
+const threshold = 250000;
+const potential = s => Math.floor(Math.sqrt(s.earned / threshold));
+function rebirth(s) {
+  const stars = potential(s);
+  if (!stars) return false;
+  const { at, lifetime, sound, motion, rebirths } = s;
+  Object.assign(s, fresh(at), {
+    lifetime, sound, motion, rebirths: rebirths + 1, stars: s.stars + stars
+  });
+  return true;
+}
+
+function level(s) {
+  const n = Math.floor(Math.log2(1 + s.lifetime / 50));
+  const base = 50 * (2 ** n - 1);
+  return { number: n + 1, progress: (s.lifetime - base) / (base + 50),
+    next: 2 * base + 50 };
+}
