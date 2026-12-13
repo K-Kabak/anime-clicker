@@ -4,6 +4,8 @@ Polska gra na Androida o lisiej strażniczce księżycowej świątyni. Dotykaj �
 
 [**Pobierz APK 1.0.0 na Androida**](https://github.com/K-Kabak/anime-clicker/releases/download/v1.0.0/Anime-Clicker-1.0.0.apk) · [Wydanie i suma kontrolna](https://github.com/K-Kabak/anime-clicker/releases/tag/v1.0.0) · [Testy i kompilacje](https://github.com/K-Kabak/anime-clicker/actions/workflows/android.yml)
 
+<img src="docs/yuna.jpg" width="300" alt="Ekran gry na Androidzie 15 z Yuną i sklepem drużyny" />
+
 ## Instalacja
 
 Wymagany jest Android 8.0 lub nowszy z aktualnym Android System WebView. Otwórz pobrany plik APK na telefonie. Jeżeli system wyświetli pytanie o instalowanie z tego źródła, zezwól tylko aplikacji, z której otwierasz plik. Po instalacji możesz cofnąć zgodę.
