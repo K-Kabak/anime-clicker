@@ -44,18 +44,31 @@ jobs:
         with:
           name: screenshots
           path: screenshots/*.png
-      - name: Log a small preview for layout review
-        if: always() && hashFiles('screenshots/780x1688.png') != ''
+
+  publish:
+    needs: build
+    if: >-
+      github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Anime-Clicker-Android
+      - name: Publish the tested APK and SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SUBJECT: ${{ github.event.head_commit.message }}
         run: |
-          python -m pip install --quiet Pillow
-          python - <<'PY'
-          import base64, io
-          from PIL import Image
-          image = Image.open("screenshots/780x1688.png").convert("RGB")
-          image.thumbnail((360, 800))
-          data = io.BytesIO()
-          image.save(data, format="JPEG", quality=78)
-          compact = base64.b64encode(data.getvalue()).decode()
-          for n in range(0, len(compact), 3000):
-              print("PREVIEW_IMG " + compact[n:n+3000])
-          PY
+          set -euo pipefail
+          [[ "$SUBJECT" =~ ^release:\ v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+          version="${BASH_REMATCH[1]}"
+          file="Anime-Clicker-$version.apk"
+          mv app-debug.apk "$file"
+          sha256sum "$file" > "$file.sha256"
+          gh release create "v$version" "$file" "$file.sha256" \
+            --target "$GITHUB_SHA" --title "Anime Clicker $version · Yuna" --prerelease \
+            --notes "Wydanie testowe na Androida 8.0+. Pobierz $file. Gra działa offline. APK ma podpis debug, który może się różnić między kompilacjami. Odinstalowanie usuwa zapis."
+          gh release view "v$version" --json url,assets
