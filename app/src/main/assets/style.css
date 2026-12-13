@@ -171,3 +171,9 @@ nav .selected::before { content: ''; position: absolute; top: -1px; left: 25%; w
   #charge { height: 30px; }
   .art { background-size: auto 115%; }
 }
+@media (max-height: 540px) and (max-width: 380px) {
+  header { left: 9px; right: 9px; gap: 5px; }
+  .round { width: 35px; height: 35px; }
+  .total { font-size: 24px; }
+  .rate { margin-top: 11px; font-size: 11px; }
+}
