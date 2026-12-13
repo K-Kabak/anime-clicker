@@ -60,3 +60,50 @@ function buy(s, i, qty) {
   s.team[i] += q.count;
   return true;
 }
+
+const skills = [
+  ['Ognisty dotyk', 'Podwaja bazową moc dotyku', 'flame', 30, 3.2, 60],
+  ['Więź duchów', 'Produkcja drużyny ×1,5', 'team', 250, 4, 45],
+  ['Długi rozbłysk', 'Rozbłysk trwa o 2 s dłużej', 'bolt', 800, 5, 6],
+  ['Nocna warta', 'Limit offline dłuższy o 2 godz.', 'moon', 2000, 6, 8]
+];
+
+function skillCost(s, i) {
+  const [, , , base, factor, limit] = skills[i];
+  return s.skills[i] >= limit ? Infinity : Math.ceil(base * factor ** s.skills[i]);
+}
+
+function train(s, i) {
+  const cost = skillCost(s, i);
+  if (s.energy < cost) return false;
+  s.energy -= cost;
+  s.skills[i]++;
+  return true;
+}
+
+const CHARGE = 40;
+const burstDuration = s => 10 + 2 * s.skills[2];
+const offlineHours = s => 8 + 2 * s.skills[3];
+const boost = s => s.at < s.burstEnd ? 3 : 1;
+
+function tap(s) {
+  const gain = tapValue(s) * boost(s);
+  earn(s, gain);
+  s.taps++;
+  if (boost(s) === 1 && ++s.charge >= CHARGE) {
+    s.charge = 0;
+    s.burstEnd = s.at + burstDuration(s) * 1000;
+    s.bursts++;
+  }
+  return gain;
+}
+
+// Settle elapsed time before every purchase. Triple only the overlapping milliseconds.
+function advance(s, now) {
+  const elapsed = Math.max(0, Math.min(now - s.at, offlineHours(s) * 3600000));
+  const boosted = Math.min(elapsed, Math.max(0, s.burstEnd - s.at));
+  const amount = perSecond(s) * (elapsed + 2 * boosted) / 1000;
+  earn(s, amount);
+  s.at = Math.max(now, s.at);
+  return amount;
+}
